@@ -1,0 +1,168 @@
+name: Desktop Build and Release
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-build-${{ github.event_name == 'pull_request' && github.ref || 'release-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test
+
+  release_metadata:
+    name: Calculate release version
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      previous_tag: ${{ steps.release.outputs.previous_tag }}
+      bump: ${{ steps.release.outputs.bump }}
+      commit_count: ${{ steps.release.outputs.commit_count }}
+      should_release: ${{ steps.release.outputs.should_release }}
+    steps:
+      - name: Checkout repository and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Calculate semantic version
+        id: release
+        run: bun scripts/release-version.ts metadata
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs:
+      - validate
+      - release_metadata
+    if: github.event_name == 'pull_request' || needs.release_metadata.outputs.should_release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            artifact: AgentOS-Windows-x64
+          - name: Linux x64
+            os: ubuntu-latest
+            artifact: AgentOS-Linux-x64
+          - name: macOS x64
+            os: macos-15-intel
+            artifact: AgentOS-macOS-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Apply build version
+        if: needs.release_metadata.outputs.should_release == 'true'
+        run: bun scripts/release-version.ts set "${{ needs.release_metadata.outputs.version }}"
+
+      - name: Build installer
+        run: bun run make
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}-${{ needs.release_metadata.outputs.version }}
+          path: out/make/**
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  publish_release:
+    name: Publish GitHub Release
+    needs:
+      - release_metadata
+      - build
+    if: github.event_name == 'push' && needs.release_metadata.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: AgentOS-*-${{ needs.release_metadata.outputs.version }}
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release_metadata.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.release_metadata.outputs.previous_tag }}
+        shell: bash
+        run: |
+          mapfile -d '' release_assets < <(find release-assets -type f -print0)
+          if (( ${#release_assets[@]} == 0 )); then
+            echo "No release assets were downloaded." >&2
+            exit 1
+          fi
+
+          notes_args=(--generate-notes)
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            notes_args+=(--notes-start-tag "$PREVIOUS_TAG")
+          fi
+
+          gh release create "$RELEASE_TAG" "${release_assets[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "AgentOS $RELEASE_TAG" \
+            --latest \
+            "${notes_args[@]}"

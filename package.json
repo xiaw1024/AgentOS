@@ -34,6 +34,8 @@
   },
   "devDependencies": {
     "@electron-forge/cli": "7.11.2",
+    "@electron-forge/maker-deb": "7.11.2",
+    "@electron-forge/maker-dmg": "7.11.2",
     "@electron-forge/maker-squirrel": "7.11.2",
     "@electron-forge/plugin-fuses": "7.11.2",
     "@electron-forge/plugin-vite": "7.11.2",
@@ -51,6 +53,8 @@
   },
   "trustedDependencies": [
     "electron",
-    "electron-winstaller"
+    "electron-winstaller",
+    "fs-xattr",
+    "macos-alias"
   ]
 }
