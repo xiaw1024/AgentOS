@@ -53,6 +53,7 @@
   },
   "trustedDependencies": [
     "electron",
-    "electron-winstaller"
+    "electron-winstaller",
+    "macos-alias"
   ]
 }
