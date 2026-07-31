@@ -87,6 +87,7 @@ function agent(): AgentDefinition {
     modelSettings: {},
     hostedTools: [],
     mcpServerIds: [],
+    skillIds: [],
     maxTurns: 20,
     enabled: true,
     createdAt: now,
@@ -168,5 +169,40 @@ describe('AgentService conversation Provider preflight', () => {
     resolveSecret(null)
     await expect(firstRun).rejects.toThrow('API Key 不可用')
     expect(database.runs).toHaveLength(0)
+  })
+
+  test('rejects a Skill-enabled Agent before creating a run without a workspace', async () => {
+    const conversation: Conversation = {
+      id: 'conversation-1',
+      title: 'Skills 会话',
+      targetType: 'agent',
+      targetId: 'assistant-default',
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+    }
+    const database = new FakeDatabase(conversation)
+    const definition = agent()
+    definition.skillIds = ['bun']
+    database.agents.set(definition.id, definition)
+    database.providers.set(
+      'openai-default',
+      provider('openai-default', 'OpenAI', 'openai-secret'),
+    )
+    const service = new AgentService({
+      database: database as unknown as AgentOSDatabase,
+      workspaceService: {} as WorkspaceService,
+      resolveSecret: async () => 'secret',
+      emit: () => undefined,
+      notify: () => undefined,
+      userDataPath: '/tmp/agentos-test',
+      runtimeVersion: 'test',
+    })
+
+    await expect(
+      service.startConversationRun(conversation.id, '使用 Skill'),
+    ).rejects.toThrow('运行时必须选择工作区')
+    expect(database.runs).toHaveLength(0)
+    expect(database.messages).toHaveLength(0)
   })
 })

@@ -4,6 +4,7 @@ import {
   BotIcon,
   Clock3Icon,
   FolderKanbanIcon,
+  LibraryBigIcon,
   MessageSquareIcon,
   PlugZapIcon,
   RefreshCwIcon,
@@ -35,6 +36,11 @@ const navigation = [
     path: '/agents',
     label: 'Agents',
     icon: BotIcon,
+  },
+  {
+    path: '/skills',
+    label: 'Skills',
+    icon: LibraryBigIcon,
   },
   {
     path: '/teams',

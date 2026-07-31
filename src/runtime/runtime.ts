@@ -10,6 +10,7 @@ import {
 import { AgentService } from './agent-service'
 import { AgentOSDatabase } from './database'
 import { TaskScheduler } from './scheduler'
+import { SkillService } from './skill-service'
 import { WorkspaceService } from './workspace-service'
 
 type ParentMessage =
@@ -34,6 +35,7 @@ const appVersion = process.env.AGENTOS_APP_VERSION ?? '0.0.0'
 
 const database = new AgentOSDatabase(path.join(userDataPath, 'agentos.db'))
 const workspaceService = new WorkspaceService(database, userDataPath)
+const skillService = new SkillService()
 const workspaceInitialization = Promise.all([
   ...database
     .listWorkspaces()
@@ -73,6 +75,7 @@ const agentService = new AgentService({
   resolveSecret,
   emit: (event: RuntimeEvent) => post({ kind: 'event', event }),
   notify: (title, body) => post({ kind: 'notification', title, body }),
+  skillService,
   userDataPath,
   runtimeVersion: appVersion,
 })
@@ -342,7 +345,10 @@ function dockerDiagnostics(): Promise<{
 async function handleRequest(request: RuntimeRequest): Promise<unknown> {
   switch (request.type) {
     case 'bootstrap.get':
-      return database.getBootstrapData()
+      return {
+        ...database.getBootstrapData(),
+        skills: skillService.listSkills(),
+      }
     case 'diagnostics.get': {
       const docker = await dockerDiagnostics()
       return {
@@ -373,6 +379,7 @@ async function handleRequest(request: RuntimeRequest): Promise<unknown> {
       const lists = {
         providers: () => database.listProviders(),
         agents: () => database.listAgents(),
+        skills: () => skillService.listSkills(),
         teams: () => database.listTeams(),
         conversations: () => database.listConversations(),
         workspaces: () => database.listWorkspaces(),
@@ -401,6 +408,7 @@ async function handleRequest(request: RuntimeRequest): Promise<unknown> {
       return agentService.testProvider(request.id)
     case 'agent.save':
       if (!database.getProvider(request.agent.providerId)) throw new Error('Provider 不存在')
+      skillService.requireSkills(request.agent.skillIds)
       database.saveAgent(request.agent)
       return request.agent
     case 'agent.delete':

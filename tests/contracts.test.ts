@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  agentDefinitionSchema,
   appSettingsSchema,
   auditEventSchema,
   conversationSchema,
@@ -10,6 +11,7 @@ import {
   providerProfileSchema,
   runtimeHostStatusSchema,
   runtimeRequestSchema,
+  skillMetadataSchema,
 } from '../src/shared/contracts'
 
 describe('shared contracts', () => {
@@ -37,6 +39,35 @@ describe('shared contracts', () => {
 
     expect(provider.secretRef).toBe('secret-1')
     expect(JSON.stringify(provider)).not.toContain('sk-')
+  })
+
+  test('supports discovered Skills and defaults legacy Agents to no Skills', () => {
+    const now = new Date().toISOString()
+    const agent = agentDefinitionSchema.parse({
+      id: 'agent-1',
+      name: 'Agent',
+      description: '',
+      instructions: '测试',
+      providerId: 'provider-1',
+      model: 'gpt-5.4-mini',
+      modelSettings: {},
+      hostedTools: [],
+      mcpServerIds: [],
+      maxTurns: 20,
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    expect(agent.skillIds).toEqual([])
+    expect(
+      skillMetadataSchema.safeParse({
+        id: 'api-review',
+        name: 'api-review',
+        description: '核对 API 契约',
+        sourcePath: '/home/user/.agents/skills/api-review',
+      }).success,
+    ).toBe(true)
   })
 
   test('rejects unsafe or malformed runtime requests at the IPC boundary', () => {

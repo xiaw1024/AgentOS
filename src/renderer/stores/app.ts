@@ -37,6 +37,7 @@ export const useAppStore = defineStore('app', () => {
 
   const providers = computed(() => data.value?.providers ?? [])
   const agents = computed(() => data.value?.agents ?? [])
+  const skills = computed(() => data.value?.skills ?? [])
   const teams = computed(() => data.value?.teams ?? [])
   const conversations = computed(() => data.value?.conversations ?? [])
   const workspaces = computed(() => data.value?.workspaces ?? [])
@@ -197,6 +198,7 @@ export const useAppStore = defineStore('app', () => {
     streamedOutputByRun,
     providers,
     agents,
+    skills,
     teams,
     conversations,
     workspaces,

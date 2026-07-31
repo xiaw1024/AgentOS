@@ -31,6 +31,7 @@ import {
   Manifest,
   SandboxAgent,
   shell,
+  type SandboxPathGrantInit,
 } from '@openai/agents/sandbox'
 import {
   type AgentDefinition,
@@ -43,6 +44,7 @@ import {
   type TeamDefinition,
 } from '@shared/contracts'
 import type { AgentOSDatabase } from './database'
+import { SkillService } from './skill-service'
 import type { WorkspaceService } from './workspace-service'
 
 type SecretResolver = (secretRef: string) => Promise<string | null>
@@ -161,6 +163,7 @@ export class AgentService {
   readonly #resolveSecret: SecretResolver
   readonly #emitToHost: EventEmitter
   readonly #notify: NotificationEmitter
+  readonly #skillService: SkillService
   readonly #active = new Map<string, ActiveExecution>()
   readonly #reservations = new Map<string, AbortController>()
   readonly #eventSequences = new Map<string, number>()
@@ -173,6 +176,7 @@ export class AgentService {
     resolveSecret: SecretResolver
     emit: EventEmitter
     notify: NotificationEmitter
+    skillService?: SkillService
     userDataPath: string
     runtimeVersion: string
   }) {
@@ -181,6 +185,7 @@ export class AgentService {
     this.#resolveSecret = options.resolveSecret
     this.#emitToHost = options.emit
     this.#notify = options.notify
+    this.#skillService = options.skillService ?? new SkillService()
     this.#userDataPath = options.userDataPath
     this.#runtimeVersion = options.runtimeVersion
   }
@@ -227,6 +232,11 @@ export class AgentService {
   async startConversationRun(conversationId: string, input: string): Promise<Run> {
     const conversation = this.#database.getConversation(conversationId)
     if (!conversation) throw new Error('会话不存在')
+    this.#validateSkillConfiguration(
+      conversation.targetType,
+      conversation.targetId,
+      conversation.workspaceId,
+    )
     const runId = randomUUID()
     const abortController = this.#reserve(runId)
 
@@ -282,6 +292,11 @@ export class AgentService {
   async startTaskRun(taskId: string): Promise<Run> {
     const task = this.#database.getTask(taskId)
     if (!task) throw new Error('计划任务不存在')
+    this.#validateSkillConfiguration(
+      task.targetType,
+      task.targetId,
+      task.workspaceId,
+    )
     const runId = randomUUID()
     const abortController = this.#reserve(runId)
     const createdAt = timestamp()
@@ -588,6 +603,7 @@ export class AgentService {
     const mcpServers: MCPServer[] = []
     const modelCache = new Map<string, Model>()
     const localMcpToolCache = new Map<string, Tool<any>[]>()
+    const skillPathGrants = new Map<string, SandboxPathGrantInit>()
     let tracingApiKey: string | undefined
 
     const modelFor = async (definition: AgentDefinition): Promise<Model> => {
@@ -710,10 +726,24 @@ export class AgentService {
         handoffs,
         mcpServers: [],
       }
-      if (!run.workspaceId) return new Agent(common)
+      if (!run.workspaceId) {
+        if (definition.skillIds.length > 0) {
+          throw new Error(
+            `Agent「${definition.name}」配置了 Skills，运行时必须选择工作区`,
+          )
+        }
+        return new Agent(common)
+      }
+      const skillBundle = this.#skillService.createRuntimeBundle(
+        definition.skillIds,
+      )
+      for (const grant of skillBundle?.pathGrants ?? []) {
+        skillPathGrants.set(grant.path, grant)
+      }
       return new SandboxAgent({
         ...common,
-        baseInstructions: '所有文件和命令操作都必须在 /workspace/repo 中进行。',
+        baseInstructions:
+          '代码、工作区文件和命令操作必须在 /workspace/repo 中进行；仅可额外读取 /workspace/.agents/skills 下按需加载的 Skill。',
         capabilities: [
           filesystem({
             configureTools: (capabilityTools) =>
@@ -729,6 +759,7 @@ export class AgentService {
                 (tool) => ({ ...tool, needsApproval: async () => true }) as Tool<any>,
               ),
           }),
+          ...(skillBundle ? [skillBundle.capability] : []),
         ],
       })
     }
@@ -798,6 +829,7 @@ export class AgentService {
           readOnly: true,
           description: '只允许从 AgentOS 工作副本复制到容器',
         },
+        ...skillPathGrants.values(),
       ],
     })
     const dockerClient = new DockerSandboxClient({
@@ -994,6 +1026,38 @@ export class AgentService {
     const provider = this.#database.getProvider(id)
     if (!provider || !provider.enabled) throw new Error(`Provider 不存在或已停用：${id}`)
     return provider
+  }
+
+  #validateSkillConfiguration(
+    targetType: Run['targetType'],
+    targetId: string,
+    workspaceId?: string,
+  ): void {
+    let definitions: AgentDefinition[]
+    if (targetType === 'agent') {
+      definitions = [this.#requiredAgent(targetId)]
+    } else {
+      const team = this.#requiredTeam(targetId)
+      definitions = [
+        team.rootAgentId,
+        ...team.edges.flatMap((edge) => [
+          edge.fromAgentId,
+          edge.toAgentId,
+        ]),
+      ].map((agentId) => this.#requiredAgent(agentId))
+    }
+    const uniqueDefinitions = new Map(
+      definitions.map((definition) => [definition.id, definition]),
+    )
+    for (const definition of uniqueDefinitions.values()) {
+      if (definition.skillIds.length === 0) continue
+      if (!workspaceId) {
+        throw new Error(
+          `Agent「${definition.name}」配置了 Skills，运行时必须选择工作区`,
+        )
+      }
+      this.#skillService.requireSkills(definition.skillIds)
+    }
   }
 
   #requiredAgent(id: string): AgentDefinition {

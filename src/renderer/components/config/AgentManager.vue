@@ -7,6 +7,7 @@ import {
 } from '@shared/contracts'
 import { useAppStore } from '@/stores/app'
 import { useRuntimeAction } from '@/composables/useRuntimeAction'
+import AgentSkillSelector from '@/components/config/AgentSkillSelector.vue'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,6 +72,7 @@ function blankAgent(): AgentDefinition {
     modelSettings: {},
     hostedTools: [],
     mcpServerIds: [],
+    skillIds: [],
     maxTurns: 20,
     enabled: true,
     createdAt,
@@ -129,6 +131,7 @@ async function save(): Promise<void> {
       modelSettings: settings,
       hostedTools: [...form.value.hostedTools],
       mcpServerIds: [...form.value.mcpServerIds],
+      skillIds: [...form.value.skillIds],
       updatedAt: new Date().toISOString(),
     })
   } catch (error) {
@@ -283,6 +286,10 @@ async function remove(): Promise<void> {
             </CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-6">
+            <AgentSkillSelector
+              v-model="form.skillIds"
+              :skills="appStore.skills"
+            />
             <FieldSet>
               <FieldLegend>Hosted Tools</FieldLegend>
               <FieldGroup class="grid md:grid-cols-3">

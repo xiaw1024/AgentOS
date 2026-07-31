@@ -69,6 +69,13 @@ export const hostedToolKindSchema = z.enum([
   'image_generation',
 ])
 
+export const skillMetadataSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().min(1).max(2_000),
+  sourcePath: z.string().min(1).max(4_096),
+})
+
 export const agentDefinitionSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(1).max(80),
@@ -79,6 +86,7 @@ export const agentDefinitionSchema = z.object({
   modelSettings: z.record(z.string(), z.unknown()),
   hostedTools: z.array(hostedToolKindSchema),
   mcpServerIds: z.array(idSchema),
+  skillIds: z.array(idSchema).default([]),
   maxTurns: z.number().int().min(1).max(100),
   enabled: z.boolean(),
   createdAt: isoDateSchema,
@@ -318,6 +326,7 @@ export const runtimeHostStatusSchema = z.object({
 export const bootstrapDataSchema = z.object({
   providers: z.array(providerProfileSchema),
   agents: z.array(agentDefinitionSchema),
+  skills: z.array(skillMetadataSchema),
   teams: z.array(teamDefinitionSchema),
   conversations: z.array(conversationSchema),
   workspaces: z.array(workspaceSchema),
@@ -376,6 +385,7 @@ export const localAttachmentSchema = z.object({
 const entityNameSchema = z.enum([
   'providers',
   'agents',
+  'skills',
   'teams',
   'conversations',
   'workspaces',
@@ -525,6 +535,7 @@ export const mcpConfigurationResultSchema = z.object({
 
 export type ProviderProfile = z.infer<typeof providerProfileSchema>
 export type AgentDefinition = z.infer<typeof agentDefinitionSchema>
+export type SkillMetadata = z.infer<typeof skillMetadataSchema>
 export type TeamDefinition = z.infer<typeof teamDefinitionSchema>
 export type Workspace = z.infer<typeof workspaceSchema>
 export type Conversation = z.infer<typeof conversationSchema>

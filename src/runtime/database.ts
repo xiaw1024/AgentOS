@@ -331,6 +331,7 @@ export class AgentOSDatabase {
         modelSettings: {},
         hostedTools: [],
         mcpServerIds: [],
+        skillIds: [],
         maxTurns: 20,
         enabled: true,
         createdAt,
@@ -494,6 +495,7 @@ export class AgentOSDatabase {
     return {
       providers: this.listProviders(),
       agents: this.listAgents(),
+      skills: [],
       teams: this.listTeams(),
       conversations: this.listConversations(),
       workspaces: this.listWorkspaces(),

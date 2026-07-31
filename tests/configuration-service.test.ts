@@ -63,6 +63,7 @@ class FakeRuntime {
   readonly bootstrap: BootstrapData = {
     providers: [],
     agents: [],
+    skills: [],
     teams: [],
     conversations: [],
     workspaces: [],

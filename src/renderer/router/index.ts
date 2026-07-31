@@ -18,6 +18,11 @@ export const router = createRouter({
       component: () => import('@/views/AgentsView.vue'),
     },
     {
+      path: '/skills',
+      name: 'skills',
+      component: () => import('@/views/SkillsView.vue'),
+    },
+    {
       path: '/teams',
       name: 'teams',
       component: () => import('@/views/TeamsView.vue'),
