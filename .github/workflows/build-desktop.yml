@@ -145,6 +145,7 @@ jobs:
       - name: Publish release with generated notes
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.release_metadata.outputs.tag }}
           PREVIOUS_TAG: ${{ needs.release_metadata.outputs.previous_tag }}
         shell: bash
