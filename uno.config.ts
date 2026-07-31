@@ -41,15 +41,15 @@ export default defineConfig({
     'header-actions': 'flex flex-wrap items-center justify-end gap-2',
 
     'chat-layout':
-      'grid h-full grid-cols-[250px_minmax(420px,1fr)_330px] lt-xl:grid-cols-[230px_minmax(390px,1fr)]',
+      'grid h-full min-h-0 grid-cols-[250px_minmax(420px,1fr)_330px] overflow-hidden lt-xl:grid-cols-[230px_minmax(390px,1fr)]',
     'conversation-sidebar':
       'min-w-0 overflow-hidden border-r border-line/60 bg-sidebar/70 backdrop-blur-2xl',
     'sidebar-heading': 'flex h-20 items-center justify-between border-b border-line/60 px-5 bg-sidebar/40',
     'conversation-list': 'h-[calc(100%-5rem)] overflow-y-auto p-2.5',
-    'chat-main': 'grid h-full min-w-0 grid-rows-[5rem_minmax(0,1fr)_auto] bg-canvas',
+    'chat-main': 'grid h-full min-h-0 min-w-0 grid-rows-[5rem_minmax(0,1fr)_auto] overflow-hidden bg-canvas',
     'chat-header':
       'flex items-center justify-between border-b border-line/60 bg-canvas/75 px-7 py-3 backdrop-blur-2xl z-10',
-    'message-timeline': 'overflow-y-auto px-[clamp(24px,7vw,96px)] pb-12 pt-8 scroll-smooth',
+    'message-timeline': 'min-h-0 overflow-y-auto overscroll-contain px-[clamp(24px,7vw,96px)] pb-12 pt-8',
     message: 'mx-auto mb-8 max-w-3xl animate-fade-in',
     'message-user': 'flex flex-col items-end',
     'message-assistant': 'flex flex-col items-start',

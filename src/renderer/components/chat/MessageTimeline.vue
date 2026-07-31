@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { OrbitIcon } from '@lucide/vue'
 import type { Message } from '@shared/contracts'
 import {
@@ -12,25 +12,76 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 
 const props = defineProps<{
+  conversationId?: string
   messages: Message[]
   streamingText: string
   running: boolean
 }>()
 
-const timeline = ref<HTMLElement | null>(null)
+const timeline = useTemplateRef<HTMLElement>('timeline')
+const followsLatest = shallowRef(true)
+const bottomThreshold = 96
+
+function isNearBottom(element: HTMLElement): boolean {
+  return element.scrollHeight - element.scrollTop - element.clientHeight <= bottomThreshold
+}
+
+function updateFollowState(): void {
+  if (timeline.value) followsLatest.value = isNearBottom(timeline.value)
+}
+
+function scrollToBottom(): void {
+  if (!timeline.value) return
+  timeline.value.scrollTop = timeline.value.scrollHeight
+  followsLatest.value = true
+}
+
+async function followLatest(force = false): Promise<void> {
+  const shouldFollow = force || followsLatest.value
+  await nextTick()
+  if (shouldFollow) scrollToBottom()
+}
+
+onMounted(() => {
+  void followLatest(true)
+})
 
 watch(
-  () => [props.messages.length, props.streamingText],
-  async () => {
-    await nextTick()
-    if (timeline.value) timeline.value.scrollTop = timeline.value.scrollHeight
+  () => props.conversationId,
+  () => {
+    void followLatest(true)
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => props.messages.at(-1)?.id,
+  () => {
+    const latestMessage = props.messages.at(-1)
+    void followLatest(latestMessage?.role === 'user')
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => props.running,
+  (running, wasRunning) => {
+    if (running && !wasRunning) void followLatest(true)
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => props.streamingText,
+  () => {
+    void followLatest()
   },
   { flush: 'post' },
 )
 </script>
 
 <template>
-  <div ref="timeline" class="message-timeline">
+  <div ref="timeline" class="message-timeline" @scroll.passive="updateFollowState">
     <Empty v-if="messages.length === 0 && !running" class="min-h-[440px] border-0">
       <EmptyHeader>
         <EmptyMedia variant="icon"><OrbitIcon /></EmptyMedia>

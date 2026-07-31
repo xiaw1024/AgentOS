@@ -322,6 +322,7 @@ async function resolveApproval(
         </div>
       </header>
       <MessageTimeline
+        :conversation-id="conversationId"
         :messages="detail?.messages ?? []"
         :streaming-text="streamingText"
         :running="running"
