@@ -1,4 +1,6 @@
 import type { ForgeConfig } from '@electron-forge/shared-types'
+import { MakerDeb } from '@electron-forge/maker-deb'
+import { MakerDMG } from '@electron-forge/maker-dmg'
 import { MakerSquirrel } from '@electron-forge/maker-squirrel'
 import { FusesPlugin } from '@electron-forge/plugin-fuses'
 import { VitePlugin } from '@electron-forge/plugin-vite'
@@ -16,7 +18,18 @@ const config: ForgeConfig = {
       name: 'agentos',
       authors: 'AgentOS',
       description: '基于 OpenAI Agents SDK 的本地优先桌面 Agent 工作台',
-    }),
+    }, ['win32']),
+    new MakerDeb({
+      options: {
+        name: 'agentos',
+        productName: 'AgentOS',
+        bin: 'AgentOS',
+        maintainer: 'AgentOS',
+        homepage: 'https://github.com/xiaw1024/AgentOS',
+        categories: ['Development'],
+      },
+    }, ['linux']),
+    new MakerDMG({}, ['darwin']),
   ],
   plugins: [
     new VitePlugin({
