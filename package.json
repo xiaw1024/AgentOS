@@ -54,6 +54,7 @@
   "trustedDependencies": [
     "electron",
     "electron-winstaller",
+    "fs-xattr",
     "macos-alias"
   ]
 }
