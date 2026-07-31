@@ -88,18 +88,30 @@ Electron Forge 只能在对应操作系统上可靠生成原生安装包，因�
 
 ## GitHub Actions
 
-工作流位于 `.github/workflows/build-desktop.yml`，会执行以下流程：
+工作流位于 `.github/workflows/build-desktop.yml`。
 
-1. 在 Ubuntu 上安装锁定依赖并执行类型检查和测试。
-2. 并行使用 Windows x64、Linux x64、macOS x64 runner 执行 `bun run make`。
-3. 将三个系统的 `out/make/` 产物分别上传为 GitHub Actions artifacts，保留 14 天。
+Pull Request 面向 `main` 时：
 
-触发条件：
+1. 安装锁定依赖并执行类型检查和测试。
+2. 计算预期版本，分别构建 Windows x64、Linux x64、macOS x64 安装包。
+3. 将安装包上传为临时 Actions artifacts，不创建 Release。
 
-- 推送到 `main` 分支。
-- 创建或更新面向 `main` 的 Pull Request。
-- 推送 `v*` 标签。
-- 在 Actions 页面手动触发。
+其他分支合并到 `main` 后：
+
+1. 根据上一个 `v*` Release tag 之后的 Conventional Commits 计算下一个版本。
+2. 将新版本临时写入各构建任务的 `package.json`，确保安装包与应用内版本一致。
+3. 并行构建三端安装包；只有全部成功后才创建新的 GitHub Release。
+4. 将三端安装包作为 Release assets 上传，并通过 GitHub Release Notes 自动展示合并的 PR、贡献者和完整变更链接。
+
+自动版本规则：
+
+| 提交内容 | 版本变化 | 示例 |
+| --- | --- | --- |
+| 包含 `BREAKING CHANGE` 或 `type!:` | 主版本 | `1.4.2 → 2.0.0` |
+| 包含 `feat:` 或 `feat(scope):` | 次版本 | `1.4.2 → 1.5.0` |
+| 其他提交，包括非 Conventional Commits | 修订版本 | `1.4.2 → 1.4.3` |
+
+Release tag 是自动发布版本的事实来源。构建时会注入该版本，但不会由工作流向 `main` 追加版本提交，因此不会产生递归构建。首次自动发布没有历史 Release tag 时，以 `package.json` 中的 `0.1.0` 为计算基线。
 
 ## 本地数据与安全
 
